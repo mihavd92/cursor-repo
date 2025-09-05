@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🤖 RAG AI Асистент</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            width: 100%;
+            max-width: 800px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .status-bar {
+            background: #f7fafc;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 30px;
+            border: 1px solid #e2e8f0;
+            text-align: center;
+        }
+        
+        .status {
+            font-weight: bold;
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: inline-block;
+            margin: 5px;
+        }
+        
+        .status.loading {
+            background: #bee3f8;
+            color: #2a4365;
+        }
+        
+        .status.success {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+        
+        .status.error {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+        
+        .chat-container {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            min-height: 400px;
+            max-height: 500px;
+            overflow-y: auto;
+            border: 2px solid #e2e8f0;
+        }
+        
+        .message {
+            margin-bottom: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 80%;
+        }
+        
+        .message.user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+        
+        .message.assistant {
+            background: white;
+            border: 1px solid #e2e8f0;
+            margin-right: auto;
+        }
+        
+        .message.system {
+            background: #e6fffa;
+            border: 1px solid #81e6d9;
+            color: #234e52;
+            text-align: center;
+            font-style: italic;
+            max-width: 100%;
+        }
+        
+        .input-container {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+        
+        textarea {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 16px;
+            resize: vertical;
+            min-height: 50px;
+            max-height: 120px;
+            font-family: inherit;
+            transition: border-color 0.3s ease;
+        }
+        
+        textarea:focus {
+            border-color: #667eea;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            min-width: 100px;
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .loading-dots {
+            display: inline-block;
+        }
+        
+        .loading-dots::after {
+            content: '';
+            animation: dots 1.5s infinite;
+        }
+        
+        @keyframes dots {
+            0%, 20% { content: ''; }
+            40% { content: '.'; }
+            60% { content: '..'; }
+            80%, 100% { content: '...'; }
+        }
+        
+        .retrieval-info {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 0.9em;
+            color: #0c4a6e;
+        }
+        
+        .similarity-score {
+            background: #10b981;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+            float: right;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+                margin: 10px;
+            }
+            
+            h1 {
+                font-size: 2em;
+            }
+            
+            .message {
+                max-width: 95%;
+            }
+            
+            .input-container {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 RAG AI Асистент</h1>
+        
+        <div class="status-bar" id="statusBar">
+            <div class="status loading" id="status">Завантаження моделей та даних<span class="loading-dots"></span></div>
+        </div>
+        
+        <div class="chat-container" id="chatContainer">
+            <div class="message system">
+                Привіт! Я ваш RAG AI асистент. Завантажую моделі та дані з папки data...
+            </div>
+        </div>
+        
+        <div class="input-container">
+            <textarea 
+                id="userInput" 
+                placeholder="Задайте ваше питання..."
+                rows="1"
+                disabled
+            ></textarea>
+            <button id="sendBtn" disabled>Відправити</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { pipeline, cos_sim } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0';
+
+        // Глобальні змінні
+        let embeddingPipeline = null;
+        let generationPipeline = null;
+        let documentDatabase = [];
+        let vectorDatabase = [];
+        let isReady = false;
+
+        // Елементи інтерфейсу
+        const elements = {
+            statusBar: document.getElementById('statusBar'),
+            status: document.getElementById('status'),
+            chatContainer: document.getElementById('chatContainer'),
+            userInput: document.getElementById('userInput'),
+            sendBtn: document.getElementById('sendBtn')
+        };
+
+        // Утиліти
+        function updateStatus(message, type = 'loading') {
+            elements.status.textContent = message;
+            elements.status.className = `status ${type}`;
+        }
+
+        function addMessage(content, type = 'assistant') {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.innerHTML = content;
+            elements.chatContainer.appendChild(messageDiv);
+            elements.chatContainer.scrollTop = elements.chatContainer.scrollHeight;
+        }
+
+        function addSystemMessage(content) {
+            addMessage(content, 'system');
+        }
+
+        function addUserMessage(content) {
+            addMessage(content, 'user');
+        }
+
+        function addAssistantMessage(content) {
+            addMessage(content, 'assistant');
+        }
+
+        // Функція розбиття тексту на фрагменти
+        function splitTextIntoChunks(text, maxLength = 300, overlap = 50) {
+            const chunks = [];
+            const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 0);
+            
+            let currentChunk = '';
+            
+            for (const sentence of sentences) {
+                const trimmedSentence = sentence.trim();
+                if (currentChunk.length + trimmedSentence.length < maxLength) {
+                    currentChunk += (currentChunk ? '. ' : '') + trimmedSentence;
+                } else {
+                    if (currentChunk) {
+                        chunks.push(currentChunk + '.');
+                        // Overlap - залишаємо частину попереднього фрагменту
+                        const words = currentChunk.split(' ');
+                        const overlapWords = words.slice(-Math.floor(overlap / 5));
+                        currentChunk = overlapWords.join(' ');
+                    }
+                    currentChunk += (currentChunk ? '. ' : '') + trimmedSentence;
+                }
+            }
+            
+            if (currentChunk) {
+                chunks.push(currentChunk + '.');
+            }
+            
+            return chunks.filter(chunk => chunk.trim().length > 20);
+        }
+
+        // Завантаження файлів з папки data
+        async function loadDataFiles() {
+            try {
+                updateStatus('Завантаження файлів з папки data...', 'loading');
+                
+                // Список файлів для завантаження
+                const dataFiles = ['Kyiv.txt', 'Salesforce.txt']; // Можна розширити список
+                
+                for (const filename of dataFiles) {
+                    try {
+                        const response = await fetch(`data/${filename}`);
+                        if (response.ok) {
+                            const content = await response.text();
+                            const title = filename.replace('.txt', '');
+                            
+                            // Розбиваємо на фрагменти
+                            const chunks = splitTextIntoChunks(content);
+                            
+                            // Створюємо вектори для кожного фрагменту
+                            for (let i = 0; i < chunks.length; i++) {
+                                const chunk = chunks[i];
+                                const embedding = await embeddingPipeline(chunk, { pooling: 'mean', normalize: true });
+                                
+                                documentDatabase.push({
+                                    title,
+                                    content: chunk,
+                                    chunkIndex: i,
+                                    totalChunks: chunks.length
+                                });
+                                
+                                vectorDatabase.push(embedding.data);
+                            }
+                            
+                            addSystemMessage(`✅ Завантажено файл "${title}" (${chunks.length} фрагментів)`);
+                        }
+                    } catch (error) {
+                        console.warn(`Не вдалося завантажити ${filename}:`, error);
+                    }
+                }
+                
+                if (documentDatabase.length === 0) {
+                    throw new Error('Не знайдено жодного файлу в папці data');
+                }
+                
+            } catch (error) {
+                throw new Error(`Помилка завантаження файлів: ${error.message}`);
+            }
+        }
+
+        // Завантаження моделей
+        async function loadModels() {
+            try {
+                updateStatus('Завантаження моделі векторизації...', 'loading');
+                embeddingPipeline = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
+                
+                updateStatus('Завантаження генеративної моделі...', 'loading');
+                generationPipeline = await pipeline('text-generation', 'Xenova/distilgpt2');
+                
+            } catch (error) {
+                throw new Error(`Помилка завантаження моделей: ${error.message}`);
+            }
+        }
+
+        // Функція семантичного пошуку
+        async function semanticSearch(query, topK = 3) {
+            if (!embeddingPipeline || vectorDatabase.length === 0) {
+                throw new Error('Немає завантажених документів або моделей');
+            }
+            
+            // Отримуємо вектор запиту
+            const queryEmbedding = await embeddingPipeline(query, { pooling: 'mean', normalize: true });
+            
+            // Обчислюємо схожість з усіма фрагментами
+            const similarities = vectorDatabase.map((docVector, index) => {
+                const similarity = cos_sim(queryEmbedding.data, docVector);
+                return {
+                    index,
+                    similarity,
+                    document: documentDatabase[index]
+                };
+            });
+            
+            // Сортуємо за схожістю та повертаємо топ-K
+            return similarities
+                .sort((a, b) => b.similarity - a.similarity)
+                .slice(0, topK);
+        }
+
+        // Покращена генерація відповіді
+        async function generateAnswer(query, context) {
+            if (!generationPipeline) {
+                throw new Error('Генеративна модель не завантажена');
+            }
+            
+            // Створюємо більш структурований промпт
+            const prompt = `На основі наданого контексту відповідай на питання українською мовою.
+
+Контекст: ${context}
+
+Питання: ${query}
+
+Відповідь:`;
+            
+            const result = await generationPipeline(prompt, {
+                max_length: prompt.length + 200,
+                temperature: 0.7,
+                top_k: 50,
+                do_sample: true,
+                pad_token_id: 50256,
+                repetition_penalty: 1.2
+            });
+            
+            let answer = result[0].generated_text
+                .replace(prompt, '')
+                .trim();
+                
+            // Очищаємо відповідь
+            answer = answer.split('\n')[0].trim();
+            
+            // Якщо відповідь занадто коротка або некоректна, генеруємо базову відповідь
+            if (answer.length < 10 || answer.includes('Відповідь:')) {
+                answer = generateBasicAnswer(query, context);
+            }
+            
+            return answer;
+        }
+
+        // Базова відповідь на основі контексту
+        function generateBasicAnswer(query, context) {
+            const queryLower = query.toLowerCase();
+            const contextLower = context.toLowerCase();
+            
+            // Простий пошук ключових слів
+            if (queryLower.includes('хто') || queryLower.includes('who')) {
+                const lines = context.split('\n');
+                for (const line of lines) {
+                    if (line.toLowerCase().includes('заснував') || line.toLowerCase().includes('заснований')) {
+                        return line.trim();
+                    }
+                }
+            }
+            
+            if (queryLower.includes('коли') || queryLower.includes('when')) {
+                const yearMatch = context.match(/\b(19|20)\d{2}\b/);
+                if (yearMatch) {
+                    return `Згідно з наданою інформацією, це сталося у ${yearMatch[0]} році.`;
+                }
+            }
+            
+            if (queryLower.includes('де') || queryLower.includes('where')) {
+                const locationMatch = context.match(/розташований|знаходиться|місто|країна/);
+                if (locationMatch) {
+                    const sentences = context.split('.');
+                    for (const sentence of sentences) {
+                        if (sentence.toLowerCase().includes('розташований') || sentence.toLowerCase().includes('знаходиться')) {
+                            return sentence.trim() + '.';
+                        }
+                    }
+                }
+            }
+            
+            // Загальна відповідь
+            const sentences = context.split('.');
+            const relevantSentences = sentences.filter(s => 
+                s.toLowerCase().includes(queryLower.split(' ')[0]) ||
+                s.toLowerCase().includes(queryLower.split(' ')[1])
+            );
+            
+            if (relevantSentences.length > 0) {
+                return relevantSentences[0].trim() + '.';
+            }
+            
+            return "На основі наданої інформації, я можу сказати, що це стосується теми вашого запиту, але для більш точної відповіді потрібно більше контексту.";
+        }
+
+        // Обробка запиту користувача
+        async function processQuery(query) {
+            if (!isReady) {
+                addSystemMessage('Система ще не готова. Будь ласка, зачекайте...');
+                return;
+            }
+            
+            addUserMessage(query);
+            
+            try {
+                // Етап 1: Семантичний пошук
+                const searchResults = await semanticSearch(query, 3);
+                
+                if (searchResults.length === 0) {
+                    addAssistantMessage('Вибачте, я не знайшов релевантної інформації для відповіді на ваше питання.');
+                    return;
+                }
+                
+                // Показуємо інформацію про пошук
+                const retrievalInfo = `
+                    <div class="retrieval-info">
+                        Знайдено ${searchResults.length} релевантних фрагментів:
+                        ${searchResults.map((result, i) => `
+                            <div style="margin: 5px 0;">
+                                <span class="similarity-score">${(result.similarity * 100).toFixed(1)}%</span>
+                                <strong>${result.document.title}</strong>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                
+                // Етап 2: Генерація відповіді
+                const context = searchResults
+                    .map(r => r.document.content)
+                    .join('\n\n');
+                
+                const answer = await generateAnswer(query, context);
+                
+                // Показуємо відповідь
+                addAssistantMessage(retrievalInfo + answer);
+                
+            } catch (error) {
+                addAssistantMessage(`Вибачте, сталася помилка: ${error.message}`);
+                console.error('Query processing error:', error);
+            }
+        }
+
+        // Ініціалізація системи
+        async function initialize() {
+            try {
+                // Завантажуємо моделі
+                await loadModels();
+                
+                // Завантажуємо дані
+                await loadDataFiles();
+                
+                // Система готова
+                isReady = true;
+                updateStatus('Система готова до роботи!', 'success');
+                addSystemMessage('🎉 Система готова! Можете задавати питання.');
+                
+                // Активуємо інтерфейс
+                elements.userInput.disabled = false;
+                elements.sendBtn.disabled = false;
+                elements.userInput.focus();
+                
+            } catch (error) {
+                updateStatus(`Помилка ініціалізації: ${error.message}`, 'error');
+                addSystemMessage(`❌ Помилка: ${error.message}`);
+                console.error('Initialization error:', error);
+            }
+        }
+
+        // Обробники подій
+        elements.sendBtn.addEventListener('click', () => {
+            const query = elements.userInput.value.trim();
+            if (query) {
+                elements.userInput.value = '';
+                processQuery(query);
+            }
+        });
+
+        elements.userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                elements.sendBtn.click();
+            }
+        });
+
+        // Автоматичне збільшення висоти textarea
+        elements.userInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = this.scrollHeight + 'px';
+        });
+
+        // Запускаємо ініціалізацію
+        initialize();
+    </script>
+</body>
+</html>
